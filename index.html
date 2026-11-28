@@ -328,7 +328,7 @@ const save=()=>{try{localStorage.setItem(WK,JSON.stringify(wallets))}catch(e){}}
 let wallets=load(), feedLoaded=false, timer=null, busy=false;
 const seenEv=new Set(); let firstRun=true;
 const RPC={solana:['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'],bsc:['https://bsc-rpc.publicnode.com','https://bsc-dataseed.binance.org'],base:['https://base-rpc.publicnode.com','https://mainnet.base.org'],ethereum:['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com']};
-const BT={bsc:0.75,base:2,ethereum:12}, SPAN={bsc:500,base:500,ethereum:300};
+const BT={bsc:0.75,base:2,ethereum:12}, SPAN={bsc:300,base:300,ethereum:150};
 const TXU={solana:'https://solscan.io/tx/',bsc:'https://bscscan.com/tx/',base:'https://basescan.org/tx/',ethereum:'https://etherscan.io/tx/'};
 const ADDRU={solana:'https://solscan.io/account/',bsc:'https://bscscan.com/address/',base:'https://basescan.org/address/',ethereum:'https://etherscan.io/address/'};
 const BUY={solana:a=>'https://jup.ag/swap/SOL-'+a,bsc:a=>'https://pancakeswap.finance/swap?chain=bsc&outputCurrency='+a,base:a=>'https://app.uniswap.org/swap?chain=base&outputCurrency='+a,ethereum:a=>'https://app.uniswap.org/swap?chain=mainnet&outputCurrency='+a};
@@ -358,21 +358,26 @@ async function solActivity(w){
   }
   return ev;
 }
-// الـRPC المجانية بتسمح باستعلام سجلات المحفظة على 100 بلوك بس كل مرة،
+// الـRPC المجانية بتسمح باستعلام سجلات المحفظة على 50–100 بلوك بس كل مرة،
 // فمنتابع EVM بشكل حيّ: تاريخ قصير، وبعدها كل بلوك جديد طول ما الصفحة مفتوحة.
-const LOGS={bsc:'https://bsc.drpc.org',base:'https://base.drpc.org',ethereum:'https://eth.drpc.org'};
-const lastBlk={}, evmStore=new Map();
-async function logs(chain,q){const r=await fetch(LOGS[chain],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getLogs',params:[q]})});const d=await r.json();if(d.error)throw new Error(d.error.message||'logs');return d.result||[]}
+const LOGS={bsc:['https://bsc.drpc.org','https://1rpc.io/bnb'],base:['https://base.drpc.org','https://1rpc.io/base'],ethereum:['https://eth.drpc.org','https://1rpc.io/eth']};
+const lastBlk={}, evmStore=new Map(), logIdx={};
+async function logs(chain,q){
+  let err;const n=LOGS[chain].length;
+  for(let k=0;k<n;k++){const i=((logIdx[chain]||0)+k)%n;
+    try{const r=await fetch(LOGS[chain][i],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getLogs',params:[q]})});const d=await r.json();if(d.error)throw new Error(d.error.message||'logs');logIdx[chain]=i;return d.result||[]}catch(e){err=e}}
+  throw err;
+}
 async function evmActivity(w,chain){
   const key=chain+w;
-  const lh=await rpc(chain,'eth_blockNumber',[]),latest=parseInt(lh,16);
+  const lh0=await rpc(chain,'eth_blockNumber',[]),latest=parseInt(lh0,16)-10,lh='0x'+latest.toString(16);
   const blk=await rpc(chain,'eth_getBlockByNumber',[lh,false]);const ts=parseInt(blk.timestamp,16)*1e3;
   let from=lastBlk[key]!=null?lastBlk[key]+1:latest-SPAN[chain]+1;
-  if(latest-from>999)from=latest-999;
+  if(latest-from>599)from=latest-599;
   const store=evmStore.get(key)||[];const seen=new Set(store.map(e=>e.tx+e.token+e.side));
   const mk=(l,side)=>{const k=l.transactionHash+l.address.toLowerCase()+side;if(seen.has(k))return;seen.add(k);store.push({chain,token:l.address.toLowerCase(),side,raw:l.data,t:ts-(latest-parseInt(l.blockNumber,16))*BT[chain]*1e3,tx:l.transactionHash,wallet:w})};
-  for(let a=from;a<=latest;a+=100){
-    const b=Math.min(latest,a+99),q={fromBlock:'0x'+a.toString(16),toBlock:'0x'+b.toString(16)};
+  for(let a=from;a<=latest;a+=50){
+    const b=Math.min(latest,a+49),q={fromBlock:'0x'+a.toString(16),toBlock:'0x'+b.toString(16)};
     try{(await logs(chain,{...q,topics:[TOPIC,null,pad(w)]})).forEach(l=>mk(l,'buy'));await sleep(150);(await logs(chain,{...q,topics:[TOPIC,pad(w)]})).forEach(l=>mk(l,'sell'));await sleep(150)}
     catch(e){if(lastBlk[key]==null&&a===from)throw e;break}
     lastBlk[key]=b;
