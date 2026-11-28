@@ -63,12 +63,43 @@ h3{margin:0 0 12px;font-size:19px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-inline-end:8px}
 @keyframes s{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.tabs button{background:transparent;color:var(--mute);border-radius:10px 10px 0 0;padding:0 16px;font-weight:600;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+select{font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+input.short{flex:1 1 140px}
+input[type=checkbox]{flex:none;min-height:0;width:20px;height:20px;padding:0;accent-color:var(--acc)}
+.wl{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.wl li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.wl code{direction:ltr;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:15px}
+.st{color:var(--mute);font-size:14px}
+.ev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.ev+.ev{margin-top:8px}
+.side{font-weight:700;font-size:13px;border-radius:8px;padding:4px 10px;white-space:nowrap}
+.side.buy{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.side.sell{background:color-mix(in srgb,var(--crit) 14%,transparent);color:var(--crit)}
+.ev small{color:var(--mute);display:block;font-size:13px}
+.ev .act{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.ev .act a,.ev .act button{font-size:14px;min-height:36px;padding:0 12px;border-radius:10px;display:inline-flex;align-items:center;font-weight:600}
+.ev .act a{border:1px solid var(--line);color:var(--acc);text-decoration:none}
+.chip{font-size:13px;font-weight:700;border-radius:8px;padding:3px 9px;white-space:nowrap;color:#fff}
+.cons{border:2px solid var(--acc);border-radius:14px;padding:14px;margin-bottom:16px}
+.cons h3{font-size:17px}
+.hint{font-size:14px;color:var(--mute);margin:12px 0 0}
+.hint a{color:var(--acc)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>فاحص خطورة الميم كوين</h1>
-  <p class="sub">الصق عنوان العقد (Solana أو ETH/BSC/Base وغيرها) أو اكتب اسم العملة. الفحص مباشر من بيانات السلسلة والسوق.</p>
+  <p class="sub">افحص أي عملة، أو تابع صفقات المحافظ القوية وانسخها. البيانات مباشرة من السلسلة والسوق.</p>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-check" aria-selected="true" data-tab="check">فحص عملة</button>
+    <button role="tab" id="t-wallets" aria-selected="false" data-tab="wallets">نسخ صفقات المحافظ</button>
+  </nav>
+  <section id="p-check">
   <form id="f">
     <input id="q" placeholder="0x... أو عنوان Solana أو اسم العملة" autocomplete="off" spellcheck="false">
     <button type="submit">افحص</button>
@@ -78,6 +109,29 @@ h3{margin:0 0 12px;font-size:19px}
     <button class="ghost" data-q="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm">WIF (SOL)</button>
   </div>
   <div id="out"></div>
+  </section>
+  <section id="p-wallets" hidden>
+    <div class="card">
+      <h3>المحافظ اللي بتتابعها</h3>
+      <form id="wf">
+        <input id="wa" placeholder="عنوان المحفظة (Solana أو 0x...)" autocomplete="off" spellcheck="false">
+        <select id="wc" aria-label="الشبكة (لعناوين 0x)"><option value="bsc">BSC</option><option value="base">Base</option><option value="ethereum">Ethereum</option></select>
+        <input id="wl" class="short" placeholder="اسم (اختياري)" autocomplete="off" style="direction:rtl;text-align:right">
+        <button type="submit">أضف</button>
+      </form>
+      <ul class="wl" id="wlist"></ul>
+      <p class="hint">جيب عناوين المحافظ القوية من لوائح أفضل المتداولين مثل <a href="https://kolscan.io/leaderboard" target="_blank" rel="noopener">Kolscan</a> أو <a href="https://gmgn.ai/" target="_blank" rel="noopener">GMGN</a>، أو من أوائل المشترين بعملة نجحت. الشبكة بتنطبق على عناوين 0x بس؛ عناوين Solana بتنعرف تلقائياً.</p>
+    </div>
+    <div class="ctl">
+      <button id="wr" type="button">تحديث</button>
+      <label><input type="checkbox" id="wauto"> تحديث تلقائي كل دقيقة</label>
+      <button class="ghost" id="wn" type="button">تفعيل التنبيهات</button>
+      <span class="st" id="wst"></span>
+    </div>
+    <div id="cons"></div>
+    <div id="feed"></div>
+    <p class="note">الأداة بتعرض صفقات المحافظ (آخر 10–12 عملية على Solana، وآخر ساعة إلى ساعتين على BSC وBase وEthereum) وبتفتحلك صفحة الشراء، بس الشراء بتأكده إنت من محفظتك. ما في مفاتيح خاصة ولا تنفيذ تلقائي. انتبه: النسخ دايماً متأخر عن المحفظة الأصلية، والمحافظ "القوية" ممكن تبيع على اللي بينسخوها. العملات اللي ما إلها سيولة (غالباً إيردروب سبام) بتنخفى تلقائياً.</p>
+  </section>
   <p class="note">النتيجة تقدير آلي مبني على مؤشرات معروفة للاحتيال (هوني بوت، ضرائب، صلاحيات المالك، السيولة، تركّز الحاملين). "خطورة منخفضة" لا تعني أن العملة آمنة أو أن سعرها سيرتفع؛ الميم كوين عالية المضاربة دائماً. هذه ليست نصيحة مالية. مصادر البيانات: DexScreener وGoPlus Security وRugCheck وHoneypot.is.</p>
 </div>
 <script>
@@ -116,6 +170,11 @@ async function run(q){
 
 async function check(addr){
   loading('أفحص العقد والسيولة والحاملين...');
+  const r=await analyze(addr);
+  if(!r) return fail('ما وصلت لبيانات هذا العقد. تأكد من العنوان والشبكة، أو أن العملة لها سيولة على منصة لامركزية.');
+  render(r);
+}
+async function analyze(addr){
   let pairs=[];
   try{pairs=(await j('https://api.dexscreener.com/latest/dex/tokens/'+addr)).pairs||[]}catch(e){}
   pairs.sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0));
@@ -132,7 +191,7 @@ async function check(addr){
     if(HP[chain]) tasks.push(j(`https://api.honeypot.is/v2/IsHoneypot?address=${addr}&chainID=${HP[chain]}`).then(r=>hp=r).catch(()=>{}));
   }
   await Promise.all(tasks);
-  if(!p&&!gp&&!rc) return fail('ما وصلت لبيانات هذا العقد. تأكد من العنوان والشبكة، أو أن العملة لها سيولة على منصة لامركزية.');
+  if(!p&&!gp&&!rc) return null;
 
   let holders=[];
   const liqUsd=p?.liquidity?.usd||0, ageH=p?.pairCreatedAt?(Date.now()-p.pairCreatedAt)/36e5:0;
@@ -218,7 +277,7 @@ async function check(addr){
 
   let score=Math.min(100,flags.reduce((s,f)=>s+f.pts,0));
   if(critical) score=Math.max(score,90);
-  render({p,addr,chain,flags,score,holders});
+  return {p,addr,chain,flags,score,holders};
 }
 
 function level(s){return s>=75?['خطيرة جداً','var(--crit)','تجنّبها. فيها علامات احتيال واضحة.']:s>=50?['خطورة عالية','var(--hi)','مخاطر كبيرة؛ لا تدخل إلا بمبلغ تتحمّل خسارته كاملاً.']:s>=25?['خطورة متوسطة','var(--mid)','فيها نقاط تحتاج انتباه؛ راجع الإشارات قبل الشراء.']:['خطورة منخفضة','var(--ok)','ما ظهرت علامات احتيال واضحة، لكن تبقى مضاربة عالية.']}
@@ -253,6 +312,128 @@ function render({p,addr,chain,flags,score,holders}){
     <p style="font-size:13px;color:var(--mute)">الرمادي = سيولة مقفولة أو عنوان حرق أو منصة تداول (لا يُحسب في التركّز).</p></div>
   </div>`;
 }
+
+// ================= التبويبات =================
+function showTab(t){
+  for(const k of ['check','wallets']){const on=k===t;$('#p-'+k).hidden=!on;$('#t-'+k).setAttribute('aria-selected',on)}
+  if(t==='wallets'&&!feedLoaded&&wallets.length)refresh();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.tab;history.replaceState(null,'',t==='wallets'?'#wallets':location.pathname+location.search);showTab(t)}));
+addEventListener('hashchange',()=>showTab(location.hash==='#wallets'?'wallets':'check'));
+
+// ================= نسخ صفقات المحافظ =================
+const WK='mcc_wallets_v1';
+const load=()=>{try{const v=JSON.parse(localStorage.getItem(WK));return Array.isArray(v)?v:[]}catch(e){return []}};
+const save=()=>{try{localStorage.setItem(WK,JSON.stringify(wallets))}catch(e){}};
+let wallets=load(), feedLoaded=false, timer=null, busy=false;
+const seenEv=new Set(); let firstRun=true;
+const RPC={solana:['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'],bsc:['https://bsc-rpc.publicnode.com','https://bsc-dataseed.binance.org'],base:['https://base-rpc.publicnode.com','https://mainnet.base.org'],ethereum:['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com']};
+const BT={bsc:0.75,base:2,ethereum:12}, SPAN={bsc:5000,base:3600,ethereum:600};
+const TXU={solana:'https://solscan.io/tx/',bsc:'https://bscscan.com/tx/',base:'https://basescan.org/tx/',ethereum:'https://etherscan.io/tx/'};
+const ADDRU={solana:'https://solscan.io/account/',bsc:'https://bscscan.com/address/',base:'https://basescan.org/address/',ethereum:'https://etherscan.io/address/'};
+const BUY={solana:a=>'https://jup.ag/swap/SOL-'+a,bsc:a=>'https://pancakeswap.finance/swap?chain=bsc&outputCurrency='+a,base:a=>'https://app.uniswap.org/swap?chain=base&outputCurrency='+a,ethereum:a=>'https://app.uniswap.org/swap?chain=mainnet&outputCurrency='+a};
+const NAMES={solana:'Solana',bsc:'BSC',base:'Base',ethereum:'Ethereum'};
+const SKIP_SYM=/^(W?SOL|W?BNB|W?ETH|USDC|USDT|BUSD|DAI|FDUSD|USD1|USDE|CBBTC|WBTC|BTCB|JITOSOL|MSOL)$/i;
+const SKIP_SOL=new Set(['So11111111111111111111111111111111111111112','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v']);
+const TOPIC='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pad=a=>'0x'+a.toLowerCase().slice(2).padStart(64,'0');
+const short=a=>a.slice(0,4)+'…'+a.slice(-4);
+const ago=t=>{if(!t)return '';const s=(Date.now()-t)/1e3;return s<60?'الآن':s<3600?`قبل ${Math.round(s/60)} د`:s<86400?`قبل ${Math.round(s/3600)} س`:`قبل ${Math.round(s/86400)} يوم`};
+const txCache=new Map(), decCache=new Map(), scoreCache=new Map();
+async function rpc(chain,method,params){let err;for(const u of RPC[chain]){try{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});const d=await r.json();if(d.error)throw new Error(d.error.message||'rpc');return d.result}catch(e){err=e}}throw err}
+
+async function solActivity(w){
+  const sigs=await rpc('solana','getSignaturesForAddress',[w,{limit:12}]);
+  const ev=[];
+  for(const s of sigs||[]){
+    if(s.err)continue;
+    let tx=txCache.get(s.signature);
+    if(tx===undefined){try{tx=await rpc('solana','getTransaction',[s.signature,{encoding:'jsonParsed',maxSupportedTransactionVersion:0,commitment:'confirmed'}])}catch(e){tx=null}txCache.set(s.signature,tx);await sleep(110)}
+    if(!tx?.meta)continue;
+    const d={};const amt=b=>+(b.uiTokenAmount?.uiAmountString||0);
+    for(const b of tx.meta.preTokenBalances||[])if(b.owner===w)d[b.mint]=(d[b.mint]||0)-amt(b);
+    for(const b of tx.meta.postTokenBalances||[])if(b.owner===w)d[b.mint]=(d[b.mint]||0)+amt(b);
+    for(const [m,v] of Object.entries(d)){if(SKIP_SOL.has(m)||Math.abs(v)<1e-9)continue;ev.push({chain:'solana',token:m,side:v>0?'buy':'sell',amount:Math.abs(v),t:(s.blockTime||tx.blockTime||0)*1e3,tx:s.signature,wallet:w})}
+  }
+  return ev;
+}
+async function evmActivity(w,chain){
+  const lh=await rpc(chain,'eth_blockNumber',[]),latest=parseInt(lh,16);
+  const blk=await rpc(chain,'eth_getBlockByNumber',[lh,false]);const ts=parseInt(blk.timestamp,16)*1e3;
+  const get=async span=>{const from='0x'+Math.max(0,latest-span).toString(16);return Promise.all([rpc(chain,'eth_getLogs',[{fromBlock:from,toBlock:lh,topics:[TOPIC,null,pad(w)]}]),rpc(chain,'eth_getLogs',[{fromBlock:from,toBlock:lh,topics:[TOPIC,pad(w)]}])])};
+  let res;try{res=await get(SPAN[chain])}catch(e){res=await get(Math.round(SPAN[chain]/5))}
+  const ev=[],seen=new Set();
+  const mk=(l,side)=>{const k=l.transactionHash+l.address+side;if(seen.has(k))return;seen.add(k);ev.push({chain,token:l.address.toLowerCase(),side,raw:l.data,t:ts-(latest-parseInt(l.blockNumber,16))*BT[chain]*1e3,tx:l.transactionHash,wallet:w})};
+  (res[0]||[]).forEach(l=>mk(l,'buy'));(res[1]||[]).forEach(l=>mk(l,'sell'));
+  return ev;
+}
+async function decimals(chain,a){
+  const k=chain+a;if(decCache.has(k))return decCache.get(k);
+  let d=18;try{d=parseInt(await rpc(chain,'eth_call',[{to:a,data:'0x313ce567'},'latest']),16);if(!isFinite(d)||d>36)d=18}catch(e){}
+  decCache.set(k,d);return d;
+}
+async function enrich(ev){
+  const by={};for(const e of ev)(by[e.chain]??=new Set()).add(e.token);
+  const info={};
+  for(const [c,set] of Object.entries(by)){const a=[...set];for(let i=0;i<a.length;i+=30){try{const r=await j(`https://api.dexscreener.com/tokens/v1/${c}/${a.slice(i,i+30).join(',')}`);for(const p of (Array.isArray(r)?r:[])){const k=c+(c==='solana'?p.baseToken.address:p.baseToken.address.toLowerCase());if(!info[k]||(p.liquidity?.usd||0)>(info[k].liquidity?.usd||0))info[k]=p}}catch(e){}}}
+  const out=[];
+  for(const e of ev){
+    const p=info[e.chain+e.token];
+    if(!p||(p.liquidity?.usd||0)<3000||SKIP_SYM.test(p.baseToken.symbol||''))continue;
+    if(e.chain!=='solana'&&e.raw&&e.raw!=='0x'){try{const d=await decimals(e.chain,e.token);e.amount=Number(BigInt(e.raw.slice(0,66)))/10**d}catch(x){}}
+    e.p=p;e.usd=e.amount&&p.priceUsd?e.amount*+p.priceUsd:null;out.push(e);
+  }
+  return out;
+}
+const scoreChip=s=>{const [l,c]=level(s);return `<span class="chip" style="background:${c}" title="${esc(l)}">${s}</span>`};
+function wLabel(a){const w=wallets.find(x=>x.addr===a);return w?.label||short(a)}
+function renderWallets(){
+  $('#wlist').innerHTML=wallets.length?wallets.map((w,i)=>`<li><span><b>${esc(w.label||'محفظة')}</b> · ${esc(NAMES[w.chain])}<br><code>${esc(w.addr)}</code></span><span style="display:flex;gap:8px"><a href="${esc(ADDRU[w.chain]+w.addr)}" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600;align-self:center">المستكشف</a><button class="ghost" data-del="${i}" type="button">حذف</button></span></li>`).join(''):'<li style="color:var(--mute)">ما في محافظ بعد. أضف عنوان محفظة لتبلّش.</li>';
+  $('#wlist').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{wallets.splice(+b.dataset.del,1);save();renderWallets()});
+}
+function evRow(e){
+  const p=e.p,sym=p.baseToken.symbol,sc=scoreCache.get(e.chain+e.token);
+  return `<div class="ev"><span class="side ${e.side}">${e.side==='buy'?'شراء':'بيع'}</span>
+  <div><b>${esc(sym)}</b> <span style="color:var(--mute)">${esc(p.baseToken.name)}</span>${sc!=null?' '+scoreChip(sc):''}<small>${esc(wLabel(e.wallet))} · ${esc(NAMES[e.chain])} · ${esc(ago(e.t))}${e.usd?' · ≈ '+esc(money(e.usd)):''} · قيمة سوقية ${esc(money(p.marketCap||p.fdv))} · سيولة ${esc(money(p.liquidity?.usd))}</small></div>
+  <span class="st" dir="ltr">${pct(p.priceChange?.h1)} / 1h</span>
+  <div class="act"><button class="ghost" type="button" data-chk="${esc(e.token)}">افحص</button>${e.side==='buy'?`<a href="${esc(BUY[e.chain](e.token))}" target="_blank" rel="noopener">انسخ الشراء ↗</a>`:''}<a href="${esc(TXU[e.chain]+e.tx)}" target="_blank" rel="noopener">العملية</a>${safeUrl(p.url)?`<a href="${safeUrl(p.url)}" target="_blank" rel="noopener">الشارت</a>`:''}</div></div>`;
+}
+function bindChk(root){root.querySelectorAll('[data-chk]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.chk;history.replaceState(null,'',location.pathname+location.search);showTab('check');check(b.dataset.chk);scrollTo(0,0)})}
+async function refresh(){
+  if(busy||!wallets.length){if(!wallets.length){$('#feed').innerHTML='';$('#cons').innerHTML='';}return}
+  busy=true;feedLoaded=true;$('#wst').innerHTML='<span class="spin"></span>أجيب الصفقات...';
+  let ev=[],errs=0;
+  for(const w of wallets){try{ev.push(...(w.chain==='solana'?await solActivity(w.addr):await evmActivity(w.addr,w.chain)))}catch(e){errs++}}
+  ev=await enrich(ev);ev.sort((a,b)=>b.t-a.t);
+  // إجماع: نفس العملة اشترتها محفظتين أو أكثر خلال آخر 6 ساعات
+  const g={};for(const e of ev)if(e.side==='buy'&&Date.now()-e.t<6*36e5)(g[e.chain+e.token]??={e,ws:new Set()}).ws.add(e.wallet);
+  const cons=Object.values(g).filter(x=>x.ws.size>=2).sort((a,b)=>b.ws.size-a.ws.size);
+  // فحص خطورة أوتوماتيكي لأحدث العملات المشتراة
+  const toScore=[...new Map(ev.filter(e=>e.side==='buy').map(e=>[e.chain+e.token,e])).values()].filter(e=>!scoreCache.has(e.chain+e.token)).slice(0,6);
+  for(const e of toScore){try{const r=await analyze(e.token);if(r)scoreCache.set(e.chain+e.token,r.score)}catch(x){}}
+  // تنبيهات للصفقات الجديدة
+  for(const e of ev){const k=e.tx+e.token+e.side;if(!seenEv.has(k)){seenEv.add(k);if(!firstRun&&e.side==='buy'&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(`${wLabel(e.wallet)} اشترى ${e.p.baseToken.symbol}`,{body:`${NAMES[e.chain]} · قيمة سوقية ${money(e.p.marketCap||e.p.fdv)}`})}catch(x){}}}}
+  firstRun=false;
+  $('#cons').innerHTML=cons.length?`<div class="cons"><h3>إجماع: عملات اشترتها أكثر من محفظة</h3>${cons.map(x=>`<div style="margin-bottom:8px"><b>${esc(x.e.p.baseToken.symbol)}</b> · ${x.ws.size} محافظ (${[...x.ws].map(w=>esc(wLabel(w))).join('، ')})</div>${evRow(x.e)}`).join('')}</div>`:'';
+  $('#feed').innerHTML=ev.length?ev.slice(0,40).map(evRow).join(''):'<div class="msg">ما في صفقات حديثة لعملات إلها سيولة بهالمحافظ.</div>';
+  bindChk($('#cons'));bindChk($('#feed'));
+  $('#wst').textContent=`آخر تحديث ${new Date().toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})}${errs?` · تعذّر جلب ${errs} محفظة`:''}`;
+  busy=false;
+}
+$('#wf').addEventListener('submit',e=>{
+  e.preventDefault();const a=$('#wa').value.trim();
+  const chain=isEvm(a)?$('#wc').value:isSol(a)?'solana':null;
+  if(!chain){$('#wst').textContent='العنوان مو صحيح.';return}
+  const addr=chain==='solana'?a:a.toLowerCase();
+  if(wallets.some(w=>w.addr===addr&&w.chain===chain)){$('#wst').textContent='المحفظة مضافة من قبل.';return}
+  wallets.push({addr,chain,label:$('#wl').value.trim().slice(0,30)});save();renderWallets();$('#wa').value='';$('#wl').value='';refresh();
+});
+$('#wr').onclick=refresh;
+$('#wauto').onchange=e=>{clearInterval(timer);if(e.target.checked)timer=setInterval(refresh,60000)};
+$('#wn').onclick=async()=>{if(!('Notification' in window)){$('#wst').textContent='المتصفح ما بيدعم التنبيهات.';return}try{const p=await Notification.requestPermission();$('#wst').textContent=p==='granted'?'التنبيهات مفعّلة (بتشتغل والصفحة مفتوحة).':'ما انسمح بالتنبيهات.'}catch(x){}};
+renderWallets();
+showTab(location.hash==='#wallets'?'wallets':'check');
 
 $('#f').addEventListener('submit',e=>{e.preventDefault();run($('#q').value)});
 document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{$('#q').value=b.dataset.q;run(b.dataset.q)}));
