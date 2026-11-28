@@ -130,7 +130,7 @@ input[type=checkbox]{flex:none;min-height:0;width:20px;height:20px;padding:0;acc
     </div>
     <div id="cons"></div>
     <div id="feed"></div>
-    <p class="note">الأداة بتعرض صفقات المحافظ (آخر 10–12 عملية على Solana، وآخر ساعة إلى ساعتين على BSC وBase وEthereum) وبتفتحلك صفحة الشراء، بس الشراء بتأكده إنت من محفظتك. ما في مفاتيح خاصة ولا تنفيذ تلقائي. انتبه: النسخ دايماً متأخر عن المحفظة الأصلية، والمحافظ "القوية" ممكن تبيع على اللي بينسخوها. العملات اللي ما إلها سيولة (غالباً إيردروب سبام) بتنخفى تلقائياً.</p>
+    <p class="note">الأداة بتعرض صفقات المحافظ (آخر 12 عملية على Solana؛ وعلى BSC وBase وEthereum آخر دقائق قليلة، وبعدها كل صفقة جديدة طول ما الصفحة مفتوحة مع التحديث التلقائي) وبتفتحلك صفحة الشراء، بس الشراء بتأكده إنت من محفظتك. ما في مفاتيح خاصة ولا تنفيذ تلقائي. انتبه: النسخ دايماً متأخر عن المحفظة الأصلية، والمحافظ "القوية" ممكن تبيع على اللي بينسخوها. العملات اللي ما إلها سيولة (غالباً إيردروب سبام) بتنخفى تلقائياً.</p>
   </section>
   <p class="note">النتيجة تقدير آلي مبني على مؤشرات معروفة للاحتيال (هوني بوت، ضرائب، صلاحيات المالك، السيولة، تركّز الحاملين). "خطورة منخفضة" لا تعني أن العملة آمنة أو أن سعرها سيرتفع؛ الميم كوين عالية المضاربة دائماً. هذه ليست نصيحة مالية. مصادر البيانات: DexScreener وGoPlus Security وRugCheck وHoneypot.is.</p>
 </div>
@@ -328,7 +328,7 @@ const save=()=>{try{localStorage.setItem(WK,JSON.stringify(wallets))}catch(e){}}
 let wallets=load(), feedLoaded=false, timer=null, busy=false;
 const seenEv=new Set(); let firstRun=true;
 const RPC={solana:['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'],bsc:['https://bsc-rpc.publicnode.com','https://bsc-dataseed.binance.org'],base:['https://base-rpc.publicnode.com','https://mainnet.base.org'],ethereum:['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com']};
-const BT={bsc:0.75,base:2,ethereum:12}, SPAN={bsc:5000,base:3600,ethereum:600};
+const BT={bsc:0.75,base:2,ethereum:12}, SPAN={bsc:500,base:500,ethereum:300};
 const TXU={solana:'https://solscan.io/tx/',bsc:'https://bscscan.com/tx/',base:'https://basescan.org/tx/',ethereum:'https://etherscan.io/tx/'};
 const ADDRU={solana:'https://solscan.io/account/',bsc:'https://bscscan.com/address/',base:'https://basescan.org/address/',ethereum:'https://etherscan.io/address/'};
 const BUY={solana:a=>'https://jup.ag/swap/SOL-'+a,bsc:a=>'https://pancakeswap.finance/swap?chain=bsc&outputCurrency='+a,base:a=>'https://app.uniswap.org/swap?chain=base&outputCurrency='+a,ethereum:a=>'https://app.uniswap.org/swap?chain=mainnet&outputCurrency='+a};
@@ -358,15 +358,27 @@ async function solActivity(w){
   }
   return ev;
 }
+// الـRPC المجانية بتسمح باستعلام سجلات المحفظة على 100 بلوك بس كل مرة،
+// فمنتابع EVM بشكل حيّ: تاريخ قصير، وبعدها كل بلوك جديد طول ما الصفحة مفتوحة.
+const LOGS={bsc:'https://bsc.drpc.org',base:'https://base.drpc.org',ethereum:'https://eth.drpc.org'};
+const lastBlk={}, evmStore=new Map();
+async function logs(chain,q){const r=await fetch(LOGS[chain],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getLogs',params:[q]})});const d=await r.json();if(d.error)throw new Error(d.error.message||'logs');return d.result||[]}
 async function evmActivity(w,chain){
+  const key=chain+w;
   const lh=await rpc(chain,'eth_blockNumber',[]),latest=parseInt(lh,16);
   const blk=await rpc(chain,'eth_getBlockByNumber',[lh,false]);const ts=parseInt(blk.timestamp,16)*1e3;
-  const get=async span=>{const from='0x'+Math.max(0,latest-span).toString(16);return Promise.all([rpc(chain,'eth_getLogs',[{fromBlock:from,toBlock:lh,topics:[TOPIC,null,pad(w)]}]),rpc(chain,'eth_getLogs',[{fromBlock:from,toBlock:lh,topics:[TOPIC,pad(w)]}])])};
-  let res;try{res=await get(SPAN[chain])}catch(e){res=await get(Math.round(SPAN[chain]/5))}
-  const ev=[],seen=new Set();
-  const mk=(l,side)=>{const k=l.transactionHash+l.address+side;if(seen.has(k))return;seen.add(k);ev.push({chain,token:l.address.toLowerCase(),side,raw:l.data,t:ts-(latest-parseInt(l.blockNumber,16))*BT[chain]*1e3,tx:l.transactionHash,wallet:w})};
-  (res[0]||[]).forEach(l=>mk(l,'buy'));(res[1]||[]).forEach(l=>mk(l,'sell'));
-  return ev;
+  let from=lastBlk[key]!=null?lastBlk[key]+1:latest-SPAN[chain]+1;
+  if(latest-from>999)from=latest-999;
+  const store=evmStore.get(key)||[];const seen=new Set(store.map(e=>e.tx+e.token+e.side));
+  const mk=(l,side)=>{const k=l.transactionHash+l.address.toLowerCase()+side;if(seen.has(k))return;seen.add(k);store.push({chain,token:l.address.toLowerCase(),side,raw:l.data,t:ts-(latest-parseInt(l.blockNumber,16))*BT[chain]*1e3,tx:l.transactionHash,wallet:w})};
+  for(let a=from;a<=latest;a+=100){
+    const b=Math.min(latest,a+99),q={fromBlock:'0x'+a.toString(16),toBlock:'0x'+b.toString(16)};
+    try{(await logs(chain,{...q,topics:[TOPIC,null,pad(w)]})).forEach(l=>mk(l,'buy'));await sleep(150);(await logs(chain,{...q,topics:[TOPIC,pad(w)]})).forEach(l=>mk(l,'sell'));await sleep(150)}
+    catch(e){if(lastBlk[key]==null&&a===from)throw e;break}
+    lastBlk[key]=b;
+  }
+  store.sort((x,y)=>y.t-x.t);store.length=Math.min(store.length,200);evmStore.set(key,store);
+  return store.slice();
 }
 async function decimals(chain,a){
   const k=chain+a;if(decCache.has(k))return decCache.get(k);
