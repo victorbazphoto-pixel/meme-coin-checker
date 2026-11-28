@@ -135,6 +135,9 @@ async function check(addr){
   if(!p&&!gp&&!rc) return fail('ما وصلت لبيانات هذا العقد. تأكد من العنوان والشبكة، أو أن العملة لها سيولة على منصة لامركزية.');
 
   let holders=[];
+  const liqUsd=p?.liquidity?.usd||0, ageH=p?.pairCreatedAt?(Date.now()-p.pairCreatedAt)/36e5:0;
+  const mature=liqUsd>=1e6&&ageH>=24*90, settled=liqUsd>=1e5&&ageH>=24*30;
+  const CEX=/binance|okx|bybit|coinbase|kraken|gate|kucoin|robinhood|crypto\.com|bitget|htx|huobi|mexc|upbit|bitfinex|exchange|cex/i;
   // ---- فحص العقد (EVM)
   if(gp){
     const on=k=>gp[k]==='1';
@@ -149,12 +152,14 @@ async function check(addr){
     if(on('can_take_back_ownership')) add('hi','المالك يقدر يسترجع الملكية بعد التنازل',20);
     if(on('selfdestruct')) add('hi','العقد قابل للتدمير الذاتي',20);
     const renounced=!gp.owner_address||DEAD.test(gp.owner_address);
-    if(on('is_mintable')&&!renounced) add('hi','المالك يقدر يطبع عملات جديدة',15);
-    if(on('transfer_pausable')) add('hi','التحويلات قابلة للإيقاف',15);
-    if(on('slippage_modifiable')||on('personal_slippage_modifiable')) add('hi','الضريبة قابلة للتعديل من المالك',15);
-    if(on('is_blacklisted')) add('mid','يوجد قائمة سوداء (حظر محافظ)',10);
+    // صلاحيات المالك: تصير معطّلة إذا الملكية متنازل عنها
+    const ownerFn=(txt,lvl,pts)=>renounced?add('low',txt+' (معطّلة لأن الملكية متنازَل عنها)',0):add(lvl,txt,pts);
+    if(on('is_mintable')) ownerFn('المالك يقدر يطبع عملات جديدة','hi',15);
+    if(on('transfer_pausable')) ownerFn('التحويلات قابلة للإيقاف','hi',15);
+    if(on('slippage_modifiable')||on('personal_slippage_modifiable')) ownerFn('الضريبة قابلة للتعديل من المالك','hi',15);
+    if(on('is_blacklisted')) ownerFn('يوجد قائمة سوداء (حظر محافظ)','mid',10);
+    if(on('trading_cooldown')) ownerFn('فترة انتظار بين الصفقات','mid',5);
     if(on('is_proxy')) add('mid','عقد Proxy قابل للترقية',10);
-    if(on('trading_cooldown')) add('mid','فترة انتظار بين الصفقات',5);
     if(on('external_call')) add('low','العقد يستدعي عقوداً خارجية',4);
     if(renounced) add('ok','الملكية متنازَل عنها',0);
     const cr=+gp.creator_percent*100||0;
@@ -163,10 +168,12 @@ async function check(addr){
     const lp=gp.lp_holders||[];
     if(lp.length){
       const locked=lp.filter(h=>h.is_locked===1||DEAD.test(h.address||'')).reduce((s,h)=>s+(+h.percent||0),0)*100;
-      if(locked<50) add('hi',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}% فقط (خطر سحب السيولة)`,20);
+      if(locked<50&&mature) add('low',`السيولة المقفولة ${locked.toFixed(0)}%، لكن العملة قديمة وسيولتها كبيرة فالخطر أقل`,3);
+      else if(locked<50&&settled) add('mid',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}% فقط`,10);
+      else if(locked<50) add('hi',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}% فقط (خطر سحب السيولة)`,20);
       else add('ok',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}%`,0);
     }
-    holders=(gp.holders||[]).map(h=>({a:h.address,p:(+h.percent||0)*100,tag:h.tag||(h.is_locked?'مقفول':h.is_contract?'عقد':''),skip:h.is_locked===1||DEAD.test(h.address||'')||(h.is_contract===1&&/pair|lp|pool/i.test(h.tag||''))}));
+    holders=(gp.holders||[]).map(h=>({a:h.address,p:(+h.percent||0)*100,tag:h.tag||(h.is_locked?'مقفول':h.is_contract?'عقد':''),skip:h.is_locked===1||DEAD.test(h.address||'')||(h.is_contract===1&&/pair|lp|pool/i.test(h.tag||''))||CEX.test(h.tag||'')}));
   }
   if(hp?.honeypotResult?.isHoneypot&&!flags.some(f=>f.txt.startsWith('هوني')))add('crit','محاكاة البيع فشلت (هوني بوت)',100);
 
@@ -201,7 +208,7 @@ async function check(addr){
     const b=p.txns?.h24?.buys||0, s=p.txns?.h24?.sells||0;
     if(liq<10000) add('hi',`سيولة ضعيفة جداً ${money(liq)}`,20); else if(liq<50000) add('mid',`سيولة منخفضة ${money(liq)}`,10);
     if(age<24) add('hi',`العملة جديدة جداً (${age.toFixed(0)} ساعة)`,15); else if(age<168) add('mid',`عمرها أقل من أسبوع (${(age/24).toFixed(0)} يوم)`,7);
-    if(mc&&liq/mc<0.02) add('mid','السيولة صغيرة جداً مقارنة بالقيمة السوقية',8);
+    if(mc&&mc<5e7&&liq/mc<0.02) add('mid','السيولة صغيرة جداً مقارنة بالقيمة السوقية',8);
     if(b>30&&s===0) add('crit','شراء كثير وبدون أي عملية بيع خلال 24 ساعة (علامة هوني بوت)',40);
     else if(b>50&&s/b<0.1) add('hi','عمليات البيع قليلة بشكل غير طبيعي',15);
     if((p.priceChange?.h24||0)<-70) add('hi',`السعر نزل ${pct(p.priceChange.h24)} خلال 24 ساعة`,10);
@@ -243,7 +250,7 @@ function render({p,addr,chain,flags,score,holders}){
   <div class="grid top">
     <div class="card"><h3>الإشارات (${flags.length})</h3><ul class="flags">${flags.map(f=>`<li><span class="dot" style="background:${C[f.lvl]}"></span><span>${esc(f.txt)}</span><span class="pts">${f.pts?'+'+f.pts:''}</span></li>`).join('')}</ul></div>
     <div class="card"><h3>كبار الحاملين</h3>${hs.length?hs.map(h=>`<div class="hold"><code>${esc((h.a||'').slice(0,6)+'…'+(h.a||'').slice(-4))}${h.tag?' · '+esc(h.tag):''}</code><b dir="ltr">${pct(h.p)}</b><div class="bar" style="grid-column:1/-1"><i style="width:${Math.min(100,h.p).toFixed(1)}%;background:${h.skip?'var(--mute)':h.p>15?'var(--hi)':'var(--acc)'}"></i></div></div>`).join(''):'<p style="color:var(--mute)">ما توفّرت بيانات الحاملين لهذه الشبكة.</p>'}
-    <p style="font-size:13px;color:var(--mute)">الرمادي = سيولة مقفولة أو عنوان حرق (لا يُحسب في التركّز).</p></div>
+    <p style="font-size:13px;color:var(--mute)">الرمادي = سيولة مقفولة أو عنوان حرق أو منصة تداول (لا يُحسب في التركّز).</p></div>
   </div>`;
 }
 
