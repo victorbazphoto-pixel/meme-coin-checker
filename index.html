@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فاحص الميم كوين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: مختبر فحص جاد وواضح، بلا مبالغة
+IDEA: بطاقة تقرير فحص أمني للتوكن
+PICTURE: عدّاد خطورة كبير يتلوّن حسب النتيجة
+COLOUR and TYPE: أبيض/فحمي + لون الخطورة (أخضر، أصفر، برتقالي، أحمر)، IBM Plex Sans Arabic
+LAYOUT: شريط بحث، ثم العدّاد بجانب الملخص، ثم الإشارات والسوق والحاملين
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#121416);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eceeef);--mute:light-dark(#62686e,#9aa1a7);--line:light-dark(#e3e3de,#2b2f33);--acc:#3a7bd5;--ok:#1f9d55;--mid:#d9a400;--hi:#e8590c;--crit:#d6293e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:auto;padding:clamp(18px,4vw,48px) max(4vw,14px)}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 22px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 280px;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);direction:ltr;text-align:left;min-height:48px}
+button{font:inherit;font-weight:700;min-height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:0 14px;min-height:40px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ex{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;color:var(--mute);font-size:14px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.grid{display:grid;gap:16px;margin-top:22px}
+.top{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr)}}
+.gauge{position:relative;aspect-ratio:2/1.15;max-width:420px;margin:auto}
+.gauge svg{width:100%;height:100%}
+.score{position:absolute;inset:auto 0 4% 0;text-align:center}
+.score b{display:block;font-size:clamp(44px,9vw,64px);line-height:1}
+.score span{font-weight:700;font-size:18px}
+.tok{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.tok img{width:48px;height:48px;border-radius:50%;background:var(--line)}
+.tok h2{margin:0;font-size:22px;line-height:1.2}
+.addr{font-size:13px;color:var(--mute);direction:ltr;text-align:right;overflow-wrap:anywhere}
+.verdict{border-radius:12px;padding:12px 14px;margin:12px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat small{color:var(--mute);display:block;font-size:13px}
+.stat b{font-size:18px;white-space:nowrap;direction:ltr;display:inline-block}
+h3{margin:0 0 12px;font-size:19px}
+.flags{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.flags li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:7px}
+.pts{font-size:13px;color:var(--mute);white-space:nowrap}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%}
+.hold{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px;margin-bottom:8px}
+.hold code{direction:ltr;overflow-wrap:anywhere;color:var(--mute)}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.links a{color:var(--acc);font-weight:600}
+.res{display:grid;gap:8px;margin-top:16px}
+.res button{background:var(--card);color:var(--ink);border:1px solid var(--line);text-align:right;font-weight:400;padding:10px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.msg{margin-top:18px;padding:14px;border-radius:12px;border:1px dashed var(--line);color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:28px;line-height:1.7}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-inline-end:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>فاحص خطورة الميم كوين</h1>
+  <p class="sub">الصق عنوان العقد (Solana أو ETH/BSC/Base وغيرها) أو اكتب اسم العملة. الفحص مباشر من بيانات السلسلة والسوق.</p>
+  <form id="f">
+    <input id="q" placeholder="0x... أو عنوان Solana أو اسم العملة" autocomplete="off" spellcheck="false">
+    <button type="submit">افحص</button>
+  </form>
+  <div class="ex">جرّب:
+    <button class="ghost" data-q="0x6982508145454Ce325dDbE47a25d4ec3d2311933">PEPE (ETH)</button>
+    <button class="ghost" data-q="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pB263">BONK (SOL)</button>
+  </div>
+  <div id="out"></div>
+  <p class="note">النتيجة تقدير آلي مبني على مؤشرات معروفة للاحتيال (هوني بوت، ضرائب، صلاحيات المالك، السيولة، تركّز الحاملين). "خطورة منخفضة" لا تعني أن العملة آمنة أو أن سعرها سيرتفع؛ الميم كوين عالية المضاربة دائماً. هذه ليست نصيحة مالية. مصادر البيانات: DexScreener وGoPlus Security وRugCheck وHoneypot.is.</p>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
+const GP={ethereum:1,bsc:56,polygon:137,arbitrum:42161,base:8453,avalanche:43114,optimism:10,fantom:250,cronos:25,linea:59144,blast:81457,zksync:324};
+const HP={ethereum:1,bsc:56,base:8453};
+const EXP={ethereum:'https://etherscan.io/token/',bsc:'https://bscscan.com/token/',base:'https://basescan.org/token/',polygon:'https://polygonscan.com/token/',arbitrum:'https://arbiscan.io/token/',solana:'https://solscan.io/token/'};
+const DEAD=/^0x0{40}$|^0x0{36}dead$/i;
+const isEvm=s=>/^0x[a-fA-F0-9]{40}$/.test(s);
+const isSol=s=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
+const money=n=>{n=+n;if(!isFinite(n))return '—';const a=Math.abs(n);return '$'+(a>=1e9?(n/1e9).toFixed(2)+'B':a>=1e6?(n/1e6).toFixed(2)+'M':a>=1e3?(n/1e3).toFixed(1)+'K':a>=1?n.toFixed(2):n.toPrecision(3))};
+const pct=n=>isFinite(+n)?(+n).toFixed(1)+'%':'—';
+async function j(url){const r=await fetch(url);if(!r.ok)throw new Error(r.status);return r.json()}
+const out=$('#out');
+const loading=t=>out.innerHTML=`<div class="msg"><span class="spin"></span>${esc(t)}</div>`;
+const fail=t=>out.innerHTML=`<div class="msg">${esc(t)}</div>`;
+
+async function run(q){
+  q=q.trim(); if(!q) return;
+  if(isEvm(q)||isSol(q)) return check(q);
+  loading('أبحث عن العملة...');
+  try{
+    const d=await j('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(q));
+    const seen=new Set(), list=[];
+    for(const p of (d.pairs||[]).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))){
+      const k=p.chainId+p.baseToken.address; if(seen.has(k))continue; seen.add(k); list.push(p); if(list.length>=8)break;
+    }
+    if(!list.length) return fail('ما لقيت نتائج. جرّب عنوان العقد مباشرة.');
+    out.innerHTML=`<div class="res">${list.map(p=>`<button data-a="${esc(p.baseToken.address)}"><span><b>${esc(p.baseToken.symbol)}</b> · ${esc(p.baseToken.name)} · ${esc(p.chainId)}</span><span dir="ltr">سيولة ${esc(money(p.liquidity?.usd))}</span></button>`).join('')}</div>`;
+    out.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.a;check(b.dataset.a)});
+  }catch(e){fail('تعذّر الاتصال بمصدر البيانات. تأكد من الإنترنت وافتح الملف في متصفح (Safari/Chrome).')}
+}
+
+async function check(addr){
+  loading('أفحص العقد والسيولة والحاملين...');
+  let pairs=[];
+  try{pairs=(await j('https://api.dexscreener.com/latest/dex/tokens/'+addr)).pairs||[]}catch(e){}
+  pairs.sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0));
+  const p=pairs[0];
+  const chain=p?.chainId||(isSol(addr)&&!isEvm(addr)?'solana':'ethereum');
+  const flags=[]; let critical=false;
+  const add=(lvl,txt,pts)=>{flags.push({lvl,txt,pts});if(lvl==='crit')critical=true};
+  const tasks=[];
+  let gp=null,rc=null,hp=null;
+  if(chain==='solana'){
+    tasks.push(j(`https://api.rugcheck.xyz/v1/tokens/${addr}/report`).then(r=>rc=r).catch(()=>{}));
+  }else if(GP[chain]){
+    tasks.push(j(`https://api.gopluslabs.io/api/v1/token_security/${GP[chain]}?contract_addresses=${addr.toLowerCase()}`).then(r=>gp=r.result?.[addr.toLowerCase()]||null).catch(()=>{}));
+    if(HP[chain]) tasks.push(j(`https://api.honeypot.is/v2/IsHoneypot?address=${addr}&chainID=${HP[chain]}`).then(r=>hp=r).catch(()=>{}));
+  }
+  await Promise.all(tasks);
+  if(!p&&!gp&&!rc) return fail('ما وصلت لبيانات هذا العقد. تأكد من العنوان والشبكة، أو أن العملة لها سيولة على منصة لامركزية.');
+
+  let holders=[];
+  // ---- فحص العقد (EVM)
+  if(gp){
+    const on=k=>gp[k]==='1';
+    const bt=+gp.buy_tax*100||0, st=+gp.sell_tax*100||0;
+    if(on('is_honeypot')) add('crit','هوني بوت: تقدر تشتري لكن ما تقدر تبيع',100);
+    if(on('cannot_sell_all')) add('hi','العقد يمنع بيع كامل الرصيد',30);
+    if(st>=50) add('crit',`ضريبة بيع ${st.toFixed(0)}% (فخ تقريباً)`,60); else if(st>10) add('hi',`ضريبة بيع عالية ${st.toFixed(1)}%`,20); else if(st>5) add('mid',`ضريبة بيع ${st.toFixed(1)}%`,8);
+    if(bt>=50) add('crit',`ضريبة شراء ${bt.toFixed(0)}%`,50); else if(bt>10) add('hi',`ضريبة شراء عالية ${bt.toFixed(1)}%`,15); else if(bt>5) add('mid',`ضريبة شراء ${bt.toFixed(1)}%`,6);
+    if(gp.is_open_source==='0') add('hi','كود العقد غير منشور (غير موثّق)',25);
+    if(on('owner_change_balance')) add('crit','المالك يقدر يغيّر أرصدة الناس',60);
+    if(on('hidden_owner')) add('hi','يوجد مالك مخفي',20);
+    if(on('can_take_back_ownership')) add('hi','المالك يقدر يسترجع الملكية بعد التنازل',20);
+    if(on('selfdestruct')) add('hi','العقد قابل للتدمير الذاتي',20);
+    const renounced=!gp.owner_address||DEAD.test(gp.owner_address);
+    if(on('is_mintable')&&!renounced) add('hi','المالك يقدر يطبع عملات جديدة',15);
+    if(on('transfer_pausable')) add('hi','التحويلات قابلة للإيقاف',15);
+    if(on('slippage_modifiable')||on('personal_slippage_modifiable')) add('hi','الضريبة قابلة للتعديل من المالك',15);
+    if(on('is_blacklisted')) add('mid','يوجد قائمة سوداء (حظر محافظ)',10);
+    if(on('is_proxy')) add('mid','عقد Proxy قابل للترقية',10);
+    if(on('trading_cooldown')) add('mid','فترة انتظار بين الصفقات',5);
+    if(on('external_call')) add('low','العقد يستدعي عقوداً خارجية',4);
+    if(renounced) add('ok','الملكية متنازَل عنها',0);
+    const cr=+gp.creator_percent*100||0;
+    if(cr>5) add('hi',`المطوّر يملك ${cr.toFixed(1)}% من العرض`,12);
+    // السيولة المقفولة
+    const lp=gp.lp_holders||[];
+    if(lp.length){
+      const locked=lp.filter(h=>h.is_locked===1||DEAD.test(h.address||'')).reduce((s,h)=>s+(+h.percent||0),0)*100;
+      if(locked<50) add('hi',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}% فقط (خطر سحب السيولة)`,20);
+      else add('ok',`السيولة المقفولة/المحروقة ${locked.toFixed(0)}%`,0);
+    }
+    holders=(gp.holders||[]).map(h=>({a:h.address,p:(+h.percent||0)*100,tag:h.tag||(h.is_locked?'مقفول':h.is_contract?'عقد':''),skip:h.is_locked===1||DEAD.test(h.address||'')||(h.is_contract===1&&/pair|lp|pool/i.test(h.tag||''))}));
+  }
+  if(hp?.honeypotResult?.isHoneypot&&!flags.some(f=>f.txt.startsWith('هوني')))add('crit','محاكاة البيع فشلت (هوني بوت)',100);
+
+  // ---- فحص سولانا
+  if(rc){
+    if(rc.rugged) add('crit','RugCheck يصنّفها كعملة تم سحب سيولتها (Rugged)',100);
+    if(rc.mintAuthority) add('hi','صلاحية الطباعة مفتوحة (يقدر يطبع عملات جديدة)',25); else add('ok','صلاحية الطباعة ملغاة',0);
+    if(rc.freezeAuthority) add('hi','صلاحية التجميد مفتوحة (يقدر يجمّد محفظتك)',25); else add('ok','صلاحية التجميد ملغاة',0);
+    for(const r of (rc.risks||[])){
+      if(/mint|freeze/i.test(r.name||''))continue;
+      const lvl=r.level==='danger'?'hi':r.level==='warn'?'mid':'low';
+      add(lvl,`${r.name}${r.description?' — '+r.description:''}`,lvl==='hi'?18:lvl==='mid'?7:2);
+    }
+    const lpl=Math.max(0,...(rc.markets||[]).map(m=>+m.lp?.lpLockedPct||0));
+    if((rc.markets||[]).length){ if(lpl<50) add('hi',`السيولة المقفولة ${lpl.toFixed(0)}% فقط`,18); else add('ok',`السيولة المقفولة ${lpl.toFixed(0)}%`,0) }
+    holders=(rc.topHolders||[]).map(h=>({a:h.owner||h.address,p:+h.pct||0,tag:h.insider?'من الداخل':'',skip:false}));
+    const ins=(rc.topHolders||[]).filter(h=>h.insider).length;
+    if(ins>=3) add('hi',`${ins} من كبار الحاملين مرتبطين بالمطوّر`,12);
+  }
+
+  // ---- تركّز الحاملين
+  const real=holders.filter(h=>!h.skip);
+  if(real.length){
+    const top10=real.slice(0,10).reduce((s,h)=>s+h.p,0), max=Math.max(...real.map(h=>h.p));
+    if(top10>50) add('hi',`أكبر 10 محافظ تملك ${top10.toFixed(0)}%`,20); else if(top10>30) add('mid',`أكبر 10 محافظ تملك ${top10.toFixed(0)}%`,10); else add('ok',`توزيع الحاملين جيد (أكبر 10: ${top10.toFixed(0)}%)`,0);
+    if(max>15) add('hi',`محفظة واحدة تملك ${max.toFixed(1)}%`,12);
+  }
+
+  // ---- السوق
+  if(p){
+    const liq=p.liquidity?.usd||0, age=(Date.now()-(p.pairCreatedAt||Date.now()))/36e5, mc=p.marketCap||p.fdv||0;
+    const b=p.txns?.h24?.buys||0, s=p.txns?.h24?.sells||0;
+    if(liq<10000) add('hi',`سيولة ضعيفة جداً ${money(liq)}`,20); else if(liq<50000) add('mid',`سيولة منخفضة ${money(liq)}`,10);
+    if(age<24) add('hi',`العملة جديدة جداً (${age.toFixed(0)} ساعة)`,15); else if(age<168) add('mid',`عمرها أقل من أسبوع (${(age/24).toFixed(0)} يوم)`,7);
+    if(mc&&liq/mc<0.02) add('mid','السيولة صغيرة جداً مقارنة بالقيمة السوقية',8);
+    if(b>30&&s===0) add('crit','شراء كثير وبدون أي عملية بيع خلال 24 ساعة (علامة هوني بوت)',40);
+    else if(b>50&&s/b<0.1) add('hi','عمليات البيع قليلة بشكل غير طبيعي',15);
+    if((p.priceChange?.h24||0)<-70) add('hi',`السعر نزل ${pct(p.priceChange.h24)} خلال 24 ساعة`,10);
+    if(!(p.info?.websites?.length)&&!(p.info?.socials?.length)) add('mid','ما لها موقع ولا حسابات تواصل',5);
+  }
+  if(!gp&&!rc) add('mid','ما قدرت أفحص كود العقد على هذه الشبكة؛ النتيجة مبنية على السوق فقط',10);
+
+  let score=Math.min(100,flags.reduce((s,f)=>s+f.pts,0));
+  if(critical) score=Math.max(score,90);
+  render({p,addr,chain,flags,score,holders});
+}
+
+function level(s){return s>=75?['خطيرة جداً','var(--crit)','تجنّبها. فيها علامات احتيال واضحة.']:s>=50?['خطورة عالية','var(--hi)','مخاطر كبيرة؛ لا تدخل إلا بمبلغ تتحمّل خسارته كاملاً.']:s>=25?['خطورة متوسطة','var(--mid)','فيها نقاط تحتاج انتباه؛ راجع الإشارات قبل الشراء.']:['خطورة منخفضة','var(--ok)','ما ظهرت علامات احتيال واضحة، لكن تبقى مضاربة عالية.']}
+const C={crit:'var(--crit)',hi:'var(--hi)',mid:'var(--mid)',low:'var(--mute)',ok:'var(--ok)'};
+const ORD={crit:0,hi:1,mid:2,low:3,ok:4};
+
+function gauge(s,col){
+  const a=Math.PI*(1-s/100), x=100+80*Math.cos(a), y=100-80*Math.sin(a);
+  return `<svg viewBox="0 0 200 115" aria-hidden="true"><path d="M20 100A80 80 0 0 1 180 100" fill="none" stroke="var(--line)" stroke-width="18" stroke-linecap="round"/>${s>0?`<path d="M20 100A80 80 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round"/>`:''}</svg>`;
+}
+
+function render({p,addr,chain,flags,score,holders}){
+  const [lbl,col,adv]=level(score);
+  const t=p?.baseToken||{name:'غير معروف',symbol:'?'};
+  flags.sort((a,b)=>ORD[a.lvl]-ORD[b.lvl]||b.pts-a.pts);
+  const img=safeUrl(p?.info?.imageUrl);
+  const st=p?[['السعر','$'+(+p.priceUsd||0).toPrecision(4)],['السيولة',money(p.liquidity?.usd)],['القيمة السوقية',money(p.marketCap||p.fdv)],['حجم 24س',money(p.volume?.h24)],['تغيّر 24س',pct(p.priceChange?.h24)],['شراء/بيع 24س',`${p.txns?.h24?.buys||0} / ${p.txns?.h24?.sells||0}`]]:[];
+  const hs=holders.slice(0,8);
+  out.innerHTML=`
+  <div class="grid top">
+    <div class="card"><div class="gauge">${gauge(score,col)}<div class="score"><b style="color:${col}">${score}</b><span style="color:${col}">${lbl}</span></div></div></div>
+    <div class="card">
+      <div class="tok">${img?`<img src="${img}" alt="">`:''}<div><h2>${esc(t.name)} <span style="color:var(--mute)">${esc(t.symbol)}</span></h2><div class="addr">${esc(chain)} · ${esc(addr)}</div></div></div>
+      <div class="verdict" style="background:color-mix(in srgb,${col} 14%,transparent);color:var(--ink)">${esc(adv)}</div>
+      ${st.length?`<div class="stats">${st.map(([k,v])=>`<div class="stat"><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>`:''}
+      <div class="links">${p?.url?`<a href="${safeUrl(p.url)}" target="_blank" rel="noopener">DexScreener</a>`:''}${EXP[chain]?`<a href="${esc(EXP[chain]+addr)}" target="_blank" rel="noopener">المستكشف</a>`:''}${chain==='solana'?`<a href="https://rugcheck.xyz/tokens/${esc(addr)}" target="_blank" rel="noopener">RugCheck</a>`:''}</div>
+    </div>
+  </div>
+  <div class="grid top">
+    <div class="card"><h3>الإشارات (${flags.length})</h3><ul class="flags">${flags.map(f=>`<li><span class="dot" style="background:${C[f.lvl]}"></span><span>${esc(f.txt)}</span><span class="pts">${f.pts?'+'+f.pts:''}</span></li>`).join('')}</ul></div>
+    <div class="card"><h3>كبار الحاملين</h3>${hs.length?hs.map(h=>`<div class="hold"><code>${esc((h.a||'').slice(0,6)+'…'+(h.a||'').slice(-4))}${h.tag?' · '+esc(h.tag):''}</code><b dir="ltr">${pct(h.p)}</b><div class="bar" style="grid-column:1/-1"><i style="width:${Math.min(100,h.p).toFixed(1)}%;background:${h.skip?'var(--mute)':h.p>15?'var(--hi)':'var(--acc)'}"></i></div></div>`).join(''):'<p style="color:var(--mute)">ما توفّرت بيانات الحاملين لهذه الشبكة.</p>'}
+    <p style="font-size:13px;color:var(--mute)">الرمادي = سيولة مقفولة أو عنوان حرق (لا يُحسب في التركّز).</p></div>
+  </div>`;
+}
+
+$('#f').addEventListener('submit',e=>{e.preventDefault();run($('#q').value)});
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{$('#q').value=b.dataset.q;run(b.dataset.q)}));
+}
+</script>
+</body>
+</html>
